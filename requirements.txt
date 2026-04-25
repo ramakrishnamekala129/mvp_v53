@@ -1,0 +1,51 @@
+# Core Web Framework
+Flask
+Flask-Cors
+Flask-JWT-Extended
+Flask-Mail
+Flask-SocketIO
+waitress
+Jinja2
+
+# Database and Data Storage
+pymongo
+certifi
+
+# Networking and APIs
+requests
+aiohttp
+beautifulsoup4
+urllib3
+
+# Authentication and Security
+bcrypt
+pyotp
+PyYAML
+
+# Financial and Data Analysis
+pandas
+numpy
+finta
+numba
+pydantic
+python-dateutil
+pytz
+
+# Broker and Trading APIs
+razorpay>=1.2
+upstox-python-sdk
+websocket-client
+rel
+pya3
+fyers-apiv3
+smartapi-python
+dhanhq
+kiteconnect
+NorenRestApiPy
+Ant-A3-tradehub-sdk-production
+
+# Utils and Helpers
+tabulate
+geocoder
+eventlet
+gevent

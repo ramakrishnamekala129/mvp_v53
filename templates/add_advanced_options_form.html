@@ -1,0 +1,892 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .form-container {
+    border-radius: 12px;
+    background-color: #FFFFFF;
+    box-shadow: 0 2px 15px rgba(0, 0, 0, 0.02);
+    border: 1px solid var(--border-color);
+  }
+
+  .form-label {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #475569;
+    margin-bottom: 0.4rem;
+  }
+
+  .modern-input {
+    background-color: #F8FAFC;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    color: var(--text-color);
+    width: 100%;
+  }
+
+  .modern-input:focus {
+    background-color: #FFFFFF;
+    border-color: #3B82F6;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  }
+
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table.leg-builder {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    white-space: nowrap;
+  }
+
+  table.leg-builder th {
+    background-color: #F1F5F9;
+    color: #475569;
+    padding: 10px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.85rem;
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+
+  table.leg-builder td {
+    border: 1px solid var(--border-color);
+    padding: 8px;
+    white-space: nowrap;
+  }
+
+  .chart-container {
+    position: relative;
+    height: 350px;
+    width: 100%;
+    background: #F8FAFC;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 15px;
+  }
+</style>
+
+<div class="container-fluid mt-4 px-lg-5">
+  <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+    <div>
+      <h2 class="fw-bold mb-1" style="color: var(--text-color);">Advanced Options Strategy</h2>
+      <p class="text-muted small mb-0">Configure complex multi-leg strategies using ATM/OTM/ITM strikes.</p>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn btn-light shadow-sm fw-bold px-4 py-2"
+      style="background-color: #FFFFFF; border: 1px solid var(--border-color); border-radius: 8px;">
+      <i class="fas fa-arrow-left me-2"></i> Back to Dashboard
+    </a>
+  </div>
+
+  <form method="post" action="{{ action_url if action_url else url_for('save_advanced_options_order') }}">
+    <!-- General Settings -->
+    <div class="form-container p-4 mb-4">
+      <h5 class="fw-bold mb-3"
+        style="color: var(--text-color); border-bottom: 2px solid #F1F5F9; padding-bottom: 10px;">General Configuration
+      </h5>
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label">Bot Name</label>
+          <input type="text" class="modern-input" name="botname"
+            value="{{ order.botname if order else 'Advanced Options Bot' }}" required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Symbol</label>
+          <select class="modern-input" name="symbol" onchange="updateChart(); refreshAllExpiries();">
+            <option value="BANKNIFTY" {% if order and order.symbol=='BANKNIFTY' %}selected{% endif %}>BANKNIFTY</option>
+            <option value="NIFTY" {% if order and order.symbol=='NIFTY' %}selected{% endif %}>NIFTY</option>
+            <option value="FINNIFTY" {% if order and order.symbol=='FINNIFTY' %}selected{% endif %}>FINNIFTY</option>
+            {% for i in symbols %}
+            <option value="{{i}}" {% if order and order.symbol==i %}selected{% endif %}>{{i}}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Trade Type</label>
+          <select class="modern-input" name="live">
+            <option value="False" {% if order and order.live=='False' %}selected{% endif %}>Paper</option>
+            <option value="True" {% if order and order.live=='True' %}selected{% endif %}>Live</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Status</label>
+          <select class="modern-input" name="status">
+            <option value="opened" {% if order and order.status=='opened' %}selected{% endif %}>Start</option>
+            <option value="paused" {% if order and order.status=='paused' %}selected{% endif %}>Stop</option>
+          </select>
+        </div>
+      </div>
+      <div class="row g-3 mt-2">
+        <div class="col-md-3">
+          <label class="form-label">Run Type</label>
+          <select class="modern-input" name="usetype">
+            <option value="True" {% if order and order.usetype=='True' %}selected{% endif %}>Continuous</option>
+            <option value="False" {% if order and order.usetype=='False' %}selected{% endif %}>Single Time</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Intraday / Positional</label>
+          <select class="modern-input" name="Intraday">
+            <option value="False" {% if order and order.Intraday=='False' %}selected{% endif %}>Positional</option>
+            <option value="True" {% if order and order.Intraday=='True' %}selected{% endif %}>Intraday</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Trigger Type</label>
+          <select class="modern-input" name="trigger_type">
+            <option value="On Spot" {% if order and order.trigger_type=='On Spot' %}selected{% endif %}>On Spot</option>
+            <option value="On Future" {% if order and order.trigger_type=='On Future' %}selected{% endif %}>On Future
+            </option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">After Entry Time</label>
+          <input type="time" class="modern-input" name="afterentrytime"
+            value="{{ order.afterentrytime if order else '09:15' }}" required />
+        </div>
+      </div>
+
+      <div class="row g-3 mt-2">
+        <div class="col-md-3">
+          <label class="form-label">Exit at Time</label>
+          <input type="time" class="modern-input" name="ExitatTime" value="{{ order.ExitatTime if order else '15:25' }}"
+            required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Trail</label>
+          <div class="mt-2">
+            <input type="checkbox" name="trail" value="1" {% if order and order.trail=='1' %}checked{% endif %} />
+            Enable Trail
+            <input type="hidden" name="trail" value="0" />
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">TSL (Trail Stoploss)</label>
+          <input type="number" class="modern-input" name="trail_stoploss"
+            value="{{ order.trail_stoploss if order else 1000 }}" required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">TP Fibolevel</label>
+          <div class="mt-2">
+            <input type="checkbox" name="tpfibo" value="1" {% if order and order.tpfibo=='1' %}checked{% endif %} />
+            Enable TP Fibo
+            <input type="hidden" name="tpfibo" value="0" />
+            <input type="hidden" name="tpprice" value="0" />
+            <input type="hidden" name="slprice" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-2">
+        <div class="col-md-3">
+          <label class="form-label">SL Signal</label>
+          <div class="mt-2">
+            <input type="checkbox" name="slsignal" value="1" {% if not order or order.slsignal=='1' %}checked{% endif
+              %} /> Enable SL Signal
+            <input type="hidden" name="slsignal" value="0" />
+            <input type="hidden" name="slfibo" value="0" />
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">TP Trigger Type</label>
+          <select class="modern-input" name="tptrigger_type">
+            <option value="On Spot" {% if order and order.tptrigger_type=='On Spot' %}selected{% endif %}>On Spot
+            </option>
+            <option value="On Future" {% if order and order.tptrigger_type=='On Future' %}selected{% endif %}>On Future
+            </option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">SL Trigger Type</label>
+          <select class="modern-input" name="sltrigger_type">
+            <option value="On Spot" {% if order and order.sltrigger_type=='On Spot' %}selected{% endif %}>On Spot
+            </option>
+            <option value="On Future" {% if order and order.sltrigger_type=='On Future' %}selected{% endif %}>On Future
+            </option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Profit Exit</label>
+          <input type="number" class="modern-input" name="pnl" value="{{ order.pnl if order else 24999 }}" required />
+        </div>
+      </div>
+
+      <div class="row g-3 mt-2">
+        <div class="col-md-3">
+          <label class="form-label">Up Side Adjust (Points)</label>
+          <input type="number" class="modern-input" name="tp_1" value="{{ order.tp_1 if order else 250 }}" required />
+          <input type="hidden" name="tp_2" value="{{ order.tp_2 if order else 100 }}" />
+          <input type="hidden" name="tp_1qty" value="{{ order.tp_1qty if order else 50 }}" />
+          <input type="hidden" name="tp_2qty" value="{{ order.tp_2qty if order else 100 }}" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Down Side Adjust (Points)</label>
+          <input type="number" class="modern-input" name="sl" value="{{ order.sl if order else 250 }}" required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">DaysHead</label>
+          <input type="number" class="modern-input" name="DaysHead" value="{{ order.DaysHead if order else 0 }}" min="0"
+            required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Rollover Time</label>
+          <input type="time" class="modern-input" name="RolloverTime"
+            value="{{ order.RolloverTime if order else '14:30' }}" required />
+        </div>
+      </div>
+
+      <div class="row g-3 mt-2">
+        <div class="col-md-3">
+          <label class="form-label">Start Time</label>
+          <input type="time" class="modern-input" name="StartTime" value="{{ order.StartTime if order else '09:15' }}"
+            required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Exit Time</label>
+          <input type="time" class="modern-input" name="ExitTime" value="{{ order.ExitTime if order else '15:25' }}"
+            required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Max Upper Adjustments</label>
+          <input type="number" class="modern-input" name="max_upper_adjustments"
+            value="{{ order.max_upper_adjustments if order else 2 }}" min="0" required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Max Lower Adjustments</label>
+          <input type="number" class="modern-input" name="max_lower_adjustments"
+            value="{{ order.max_lower_adjustments if order else 2 }}" min="0" required />
+        </div>
+      </div>
+
+      <div class="row g-3 mt-2">
+        <div class="col-md-3">
+          <label class="form-label">Post-Limit Action</label>
+          <select class="modern-input" name="post_limit_action">
+            <option value="SquareOff" {% if order and order.post_limit_action=='SquareOff' %}selected{% endif %}>Square
+              Off All</option>
+            <option value="Hold" {% if order and order.post_limit_action=='Hold' %}selected{% endif %}>Hold (No Action)
+            </option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Leg Builder -->
+      <div class="col-lg-7">
+        <div class="form-container p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+            <h5 class="fw-bold m-0" style="color: var(--text-color);">Strategy Leg Builder</h5>
+            <div>
+              <label class="form-label me-2">Template:</label>
+              <select class="modern-input d-inline-block w-auto" id="strategyTemplate" onchange="applyTemplate()">
+                <option value="custom">Custom</option>
+                <option value="straddle">Short Straddle</option>
+                <option value="strangle">Short Strangle</option>
+                <option value="ironcondor">Iron Condor</option>
+                <option value="butterfly">Iron Butterfly</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="leg-builder" id="optionsTable">
+              <thead>
+                <tr>
+                  <th style="width: 50px;">ID</th>
+                  <th>Option</th>
+                  <th>Strike Type</th>
+                  <th>Side</th>
+                  <th>Expiry</th>
+                  <th>Lots</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Rows injected via JS -->
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="btn btn-outline-primary btn-sm mt-3 fw-bold"
+            onclick="addRow('optionsTable', '')">+ Add Leg</button>
+        </div>
+      </div>
+
+      <!-- Payoff Graph -->
+      <div class="col-lg-5">
+        <div class="form-container p-4 h-100">
+          <h5 class="fw-bold mb-3"
+            style="color: var(--text-color); border-bottom: 2px solid #F1F5F9; padding-bottom: 10px;">Theoretical Payoff
+            at Expiry</h5>
+          <div class="chart-container">
+            <canvas id="payoffChart"></canvas>
+          </div>
+          <p id="payoffNote" class="text-muted small mt-2 text-center">Note: Payoff graph assumes idealized premiums and
+            relative strike distances.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-2">
+      <!-- Upper Adjustment -->
+      <div class="col-lg-6">
+        <div class="form-container p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+            <div>
+              <h5 class="fw-bold m-0 text-success"><i class="fas fa-arrow-up me-2"></i>Upper Adjustment Legs</h5>
+              <small class="text-muted">Executes when Spot > Entry + Up Side Adjust</small>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="leg-builder" id="upperOptionsTable">
+              <thead>
+                <tr>
+                  <th>Option</th>
+                  <th>Strike</th>
+                  <th>Side</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Lots</th>
+                  <th>Del</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <button type="button" class="btn btn-outline-success btn-sm mt-3 fw-bold"
+            onclick="addRow('upperOptionsTable', 'upper_', 'CE', 'ATM', 'SELL', 'Current Week', 1, 'ADD')">+ Add Upper
+            Leg</button>
+        </div>
+      </div>
+
+      <!-- Lower Adjustment -->
+      <div class="col-lg-6">
+        <div class="form-container p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+            <div>
+              <h5 class="fw-bold m-0 text-danger"><i class="fas fa-arrow-down me-2"></i>Lower Adjustment Legs</h5>
+              <small class="text-muted">Executes when Spot < Entry - Down Side Adjust</small>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="leg-builder" id="lowerOptionsTable">
+              <thead>
+                <tr>
+                  <th>Option</th>
+                  <th>Strike</th>
+                  <th>Side</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Lots</th>
+                  <th>Del</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <button type="button" class="btn btn-outline-danger btn-sm mt-3 fw-bold"
+            onclick="addRow('lowerOptionsTable', 'lower_', 'PE', 'ATM', 'SELL', 'Current Week', 1, 'ADD')">+ Add Lower
+            Leg</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit Button -->
+    <div class="text-end mt-4 mb-5">
+      <button type="submit" class="btn btn-primary px-5 py-3 fw-bold"
+        style="border-radius: 8px; box-shadow: 0 4px 12px rgba(59,130,246,0.3);">
+        <i class="fas fa-rocket me-2"></i> Save Advanced Strategy
+      </button>
+    </div>
+  </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  let payoffChart = null;
+  let lastLegId = 0;
+
+  const strikeOptions = [
+    'ITM5', 'ITM4', 'ITM3', 'ITM2', 'ITM1',
+    'ATM',
+    'OTM1', 'OTM2', 'OTM3', 'OTM4', 'OTM5'
+  ];
+
+  function getExpiryOptions(symbol, optionType) {
+    const isWeeklyIndex = (symbol === 'NIFTY' || symbol === 'SENSEX');
+    const isFuture = (optionType === 'FUT');
+
+    let options = [
+      { val: 'Current Month', label: 'Curr Mo' },
+      { val: 'Next Month', label: 'Next Mo' }
+    ];
+
+    // Nifty/Sensex options get weekly expiries; Others and all Futures get only monthly.
+    if (isWeeklyIndex && !isFuture) {
+      options.unshift(
+        { val: 'Current Week', label: 'Curr Wk' },
+        { val: 'Next Week', label: 'Next Wk' }
+      );
+    }
+    return options;
+  }
+
+  function createRowHtml(prefix, option, strikeType, side, expiry, lots, action = 'ADD', leg_id = '', target_leg = '') {
+    const currentSymbol = document.querySelector('select[name="symbol"]').value;
+
+    let strikeDropdown = `<select name="${prefix}ostrike" class="modern-input py-1" onchange="if('${prefix}'==='') updateChart()">`;
+    for (let so of strikeOptions) {
+      strikeDropdown += `<option value="${so}" ${so === strikeType ? 'selected' : ''}>${so}</option>`;
+    }
+    strikeDropdown += `</select>`;
+
+    let actionCol = '';
+    let expiryCol = '';
+    let idCol = '';
+    let targetCol = '';
+
+    if (prefix === '') {
+      // Initial legs use Expiry and have an ID
+      if (!leg_id) {
+        lastLegId++;
+        leg_id = 'L' + lastLegId;
+      } else {
+        // Update lastLegId to the maximum seen to avoid collisions
+        const idNum = parseInt(leg_id.replace('L', ''));
+        if (idNum > lastLegId) lastLegId = idNum;
+      }
+
+      idCol = `<td>
+        <span class="fw-bold small text-primary">${leg_id}</span>
+        <input type="hidden" name="oleg_id" value="${leg_id}">
+      </td>`;
+
+      const expOptions = getExpiryOptions(currentSymbol, option);
+      expiryCol = `<td>
+          <select name="${prefix}oexpiry" class="modern-input py-1" onchange="updateChart()">`;
+      for (let opt of expOptions) {
+        expiryCol += `<option value="${opt.val}" ${expiry === opt.val ? 'selected' : ''}>${opt.label}</option>`;
+      }
+      expiryCol += `</select></td>`;
+    } else {
+      // Adjustment legs use Action and have a Target Leg
+      actionCol = `<td>
+          <select name="${prefix}oaction" class="modern-input py-1">
+            <option value="ADD" ${action === 'ADD' ? 'selected' : ''}>ADD</option>
+            <option value="SQUAREOFF" ${action === 'SQUAREOFF' ? 'selected' : ''}>SQUARE OFF</option>
+          </select>
+        </td>`;
+
+      targetCol = `<td>
+          <input name="${prefix}otarget" type="text" class="modern-input py-1 text-center" value="${target_leg}" placeholder="e.g. L1" style="width: 60px;">
+        </td>`;
+    }
+
+    return `
+      <tr>
+        ${idCol}
+        <td>
+          <select name="${prefix}ooption" class="modern-input py-1" onchange="refreshExpiry(this); if('${prefix}'==='') updateChart()">
+            <option value="CE" ${option === 'CE' ? 'selected' : ''}>CE</option>
+            <option value="PE" ${option === 'PE' ? 'selected' : ''}>PE</option>
+            <option value="FUT" ${option === 'FUT' ? 'selected' : ''}>FUT</option>
+          </select>
+        </td>
+        <td>${strikeDropdown}</td>
+        <td>
+          <select name="${prefix}oside" class="modern-input py-1" onchange="if('${prefix}'==='') updateChart()">
+            <option value="BUY" ${side === 'BUY' ? 'selected' : ''}>BUY</option>
+            <option value="SELL" ${side === 'SELL' ? 'selected' : ''}>SELL</option>
+          </select>
+        </td>
+        ${expiryCol}
+        ${actionCol}
+        ${targetCol}
+        <td><input name="${prefix}olot" type="number" class="modern-input py-1 text-center" value="${lots}" min="1" oninput="if('${prefix}'==='') updateChart()"></td>
+        <td class="text-center"><button type="button" class="btn btn-sm btn-danger px-2 py-1" onclick="deleteRow(this, '${prefix}')"><i class="fas fa-trash"></i></button></td>
+      </tr>
+    `;
+  }
+
+  function refreshExpiry(optionSelect) {
+    const row = optionSelect.closest('tr');
+    const expirySelect = row.querySelector('select[name="oexpiry"]');
+    if (!expirySelect) return;
+
+    const symbol = document.querySelector('select[name="symbol"]').value;
+    const optionType = optionSelect.value;
+    const currentVal = expirySelect.value;
+
+    const options = getExpiryOptions(symbol, optionType);
+    let html = '';
+    for (let opt of options) {
+      html += `<option value="${opt.val}" ${currentVal === opt.val ? 'selected' : ''}>${opt.label}</option>`;
+    }
+    expirySelect.innerHTML = html;
+  }
+
+  function addRow(tableId, prefix, option = 'CE', strikeType = 'ATM', side = 'BUY', expiry = 'Current Week', lots = 1, action = 'ADD', leg_id = '', target_leg = '') {
+    const table = document.getElementById(tableId).getElementsByTagName("tbody")[0];
+    const row = table.insertRow();
+    row.innerHTML = createRowHtml(prefix, option, strikeType, side, expiry, lots, action, leg_id, target_leg);
+    if (prefix === '') updateChart();
+  }
+
+  function deleteRow(button, prefix) {
+    const row = button.parentNode.parentNode;
+    row.parentNode.removeChild(row);
+    if (prefix === '') updateChart();
+  }
+
+  function applyTemplate() {
+    const template = document.getElementById('strategyTemplate').value;
+    const tbody = document.getElementById("optionsTable").getElementsByTagName("tbody")[0];
+    tbody.innerHTML = ''; // Clear current legs
+    lastLegId = 0; // Reset counter for new legs
+
+    if (template === 'straddle') {
+      addRow('optionsTable', '', 'CE', 'ATM', 'SELL', 'Current Week', 1);
+      addRow('optionsTable', '', 'PE', 'ATM', 'SELL', 'Current Week', 1);
+    } else if (template === 'strangle') {
+      addRow('optionsTable', '', 'CE', 'OTM1', 'SELL', 'Current Week', 1);
+      addRow('optionsTable', '', 'PE', 'OTM1', 'SELL', 'Current Week', 1);
+    } else if (template === 'ironcondor') {
+      addRow('optionsTable', '', 'PE', 'OTM2', 'BUY', 'Current Week', 1);
+      addRow('optionsTable', '', 'PE', 'OTM1', 'SELL', 'Current Week', 1);
+      addRow('optionsTable', '', 'CE', 'OTM1', 'SELL', 'Current Week', 1);
+      addRow('optionsTable', '', 'CE', 'OTM2', 'BUY', 'Current Week', 1);
+    } else if (template === 'butterfly') {
+      addRow('optionsTable', '', 'CE', 'ITM1', 'BUY', 'Current Week', 1);
+      addRow('optionsTable', '', 'CE', 'ATM', 'SELL', 'Current Week', 2);
+      addRow('optionsTable', '', 'CE', 'OTM1', 'BUY', 'Current Week', 1);
+    } else {
+      addRow('optionsTable', '', 'CE', 'ATM', 'BUY', 'Current Week', 1); // Custom, just 1 blank leg
+    }
+  }
+
+  // --- Payoff Graph Logic (Real Data via API + Heuristic Fallback) ---
+
+  let _payoffDebounce = null;
+  let _lastPayoffSource = 'none';
+
+  function updateChart() {
+    // Debounce rapid changes (e.g. typing lot counts)
+    clearTimeout(_payoffDebounce);
+    _payoffDebounce = setTimeout(_doUpdateChart, 400);
+  }
+
+  function _collectLegs() {
+    const table = document.getElementById("optionsTable").getElementsByTagName("tbody")[0];
+    const rows = table.getElementsByTagName("tr");
+    let legs = [];
+    for (let row of rows) {
+      let opt = row.querySelector('[name="ooption"]')?.value;
+      let strikeType = row.querySelector('[name="ostrike"]')?.value;
+      let side = row.querySelector('[name="oside"]')?.value;
+      let lot = parseInt(row.querySelector('[name="olot"]')?.value) || 1;
+      if (opt) legs.push({ option: opt, strikeType, side, lot });
+    }
+    return legs;
+  }
+
+  function _doUpdateChart() {
+    const legs = _collectLegs();
+    if (legs.length === 0) {
+      renderChart([], [], null);
+      return;
+    }
+
+    const symbol = document.querySelector('[name="symbol"]')?.value || 'BANKNIFTY';
+    // Get the first leg's expiry for reference (all legs share same expiry in entry)
+    const firstExpiry = document.querySelector('[name="oexpiry"]')?.value || 'Current Week';
+
+    // Show loading state
+    _showChartLoading();
+
+    // Try real API first
+    const params = new URLSearchParams({
+      symbol: symbol,
+      expiry: firstExpiry,
+      legs: JSON.stringify(legs)
+    });
+
+    fetch(`/api/option_chain_payoff?${params}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && data.payoff) {
+          _lastPayoffSource = 'live';
+          renderChart(data.payoff.x, data.payoff.pnl, data);
+        } else {
+          // Fallback to heuristic
+          console.warn('[Payoff] API returned error, using heuristic:', data.error);
+          _fallbackHeuristicChart(legs);
+        }
+      })
+      .catch(err => {
+        console.warn('[Payoff] API fetch failed, using heuristic:', err);
+        _fallbackHeuristicChart(legs);
+      });
+  }
+
+  function _showChartLoading() {
+    const ctx = document.getElementById('payoffChart').getContext('2d');
+    if (payoffChart) payoffChart.destroy();
+    // Simple loading indicator via empty chart with title
+    payoffChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: [], datasets: [] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { title: { display: true, text: '⏳ Loading real option data...', font: { size: 14 } } }
+      }
+    });
+  }
+
+  // --- Heuristic Fallback (original logic for when market is closed) ---
+  function _fallbackHeuristicChart(legs) {
+    _lastPayoffSource = 'heuristic';
+    let xAxis = [];
+    let pnlData = [];
+
+    for (let x = -5; x <= 5; x += 0.1) {
+      let totalPnl = 0;
+      for (let leg of legs) {
+        if (leg.option === 'FUT') continue;
+        let multiplier = leg.side === 'BUY' ? 1 : -1;
+        let strikeInt = _parseStrikeOffset(leg.strikeType, leg.option);
+        let premium = _getHeuristicPremium(leg.strikeType);
+        if (leg.strikeType.startsWith('ITM')) {
+          let val = parseInt(leg.strikeType.replace('ITM', ''));
+          premium = val + _getHeuristicPremium('OTM' + val);
+        }
+        let intrinsic = 0;
+        if (leg.option === 'CE') intrinsic = Math.max(0, x - strikeInt);
+        if (leg.option === 'PE') intrinsic = Math.max(0, strikeInt - x);
+        totalPnl += (intrinsic - premium) * multiplier * leg.lot;
+      }
+      xAxis.push(x.toFixed(1));
+      pnlData.push(totalPnl);
+    }
+    renderChart(xAxis, pnlData, null);
+  }
+
+  function _parseStrikeOffset(strikeType, optionType) {
+    if (strikeType === 'ATM') return 0;
+    let isOTM = strikeType.startsWith('OTM');
+    let isITM = strikeType.startsWith('ITM');
+    let val = parseInt(strikeType.replace('OTM', '').replace('ITM', '')) || 0;
+    if (optionType === 'CE') { return isOTM ? val : (isITM ? -val : 0); }
+    if (optionType === 'PE') { return isOTM ? -val : (isITM ? val : 0); }
+    return 0;
+  }
+
+  function _getHeuristicPremium(strikeType) {
+    if (strikeType === 'ATM') return 10;
+    if (strikeType.endsWith('1')) return 5;
+    if (strikeType.endsWith('2')) return 2;
+    if (strikeType.endsWith('3')) return 1;
+    if (strikeType.endsWith('4')) return 0.5;
+    if (strikeType.endsWith('5')) return 0.2;
+    return 10;
+  }
+
+  function renderChart(labels, data, apiData) {
+    const ctx = document.getElementById('payoffChart').getContext('2d');
+    if (payoffChart) payoffChart.destroy();
+
+    if (!labels.length) {
+      payoffChart = null;
+      return;
+    }
+
+    // Find breakeven points (where PnL crosses zero)
+    let breakevens = [];
+    for (let i = 1; i < data.length; i++) {
+      if ((data[i - 1] < 0 && data[i] >= 0) || (data[i - 1] >= 0 && data[i] < 0)) {
+        // Linear interpolation for precise breakeven
+        let ratio = Math.abs(data[i - 1]) / (Math.abs(data[i - 1]) + Math.abs(data[i]));
+        let bePrice = parseFloat(labels[i - 1]) + ratio * (parseFloat(labels[i]) - parseFloat(labels[i - 1]));
+        breakevens.push(bePrice);
+      }
+    }
+
+    // Max profit/loss
+    const maxProfit = Math.max(...data);
+    const maxLoss = Math.min(...data);
+
+    // Build subtitle
+    let subtitleLines = [];
+    if (apiData && apiData.spot) {
+      subtitleLines.push(`Live Data | Spot: ₹${apiData.spot.toLocaleString()} | ATM: ₹${apiData.atm_strike.toLocaleString()} | Exp: ${apiData.expiry}`);
+    } else {
+      subtitleLines.push('Heuristic (Market Closed / No Data)');
+    }
+
+    let beText = breakevens.length > 0
+      ? 'BE: ' + breakevens.map(b => apiData ? `₹${b.toFixed(0)}` : b.toFixed(1)).join(', ')
+      : 'No Breakeven';
+    let riskText = `Max Profit: ₹${maxProfit.toLocaleString()} | Max Loss: ₹${maxLoss.toLocaleString()} | ${beText}`;
+
+    // Create zero-line dataset for visual breakeven reference
+    let zeroLine = data.map(() => 0);
+
+    payoffChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'P&L at Expiry',
+            data: data,
+            borderColor: '#3B82F6',
+            borderWidth: 2.5,
+            fill: {
+              target: 1, // Fill relative to the zero-line dataset
+              above: 'rgba(34, 197, 94, 0.18)',
+              below: 'rgba(239, 68, 68, 0.18)'
+            },
+            pointRadius: 0,
+            tension: 0.1
+          },
+          {
+            label: 'Zero Line',
+            data: zeroLine,
+            borderColor: '#94A3B8',
+            borderWidth: 1,
+            borderDash: [6, 4],
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          title: {
+            display: true,
+            text: [subtitleLines[0], riskText],
+            font: { size: 10, weight: 'normal' },
+            color: _lastPayoffSource === 'live' ? '#16a34a' : '#94A3B8',
+            padding: { bottom: 6 }
+          },
+          tooltip: {
+            callbacks: {
+              title: function (ctx) {
+                let price = ctx[0].label;
+                return apiData ? `Spot: ₹${Number(price).toLocaleString()}` : `Offset: ${price}`;
+              },
+              label: function (ctx) {
+                if (ctx.datasetIndex === 1) return null; // Skip zero line
+                let pnl = ctx.parsed.y;
+                let emoji = pnl >= 0 ? '🟢' : '🔴';
+                return `${emoji} P&L: ₹${pnl.toLocaleString()}`;
+              }
+            },
+            filter: function (item) { return item.datasetIndex === 0; }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: apiData ? 'Underlying Price at Expiry' : 'Price Offset (ATM=0)' },
+            grid: { color: '#F1F5F9' },
+            ticks: {
+              maxTicksLimit: 10,
+              callback: function (val, idx) {
+                let label = this.getLabelForValue(val);
+                return apiData ? `₹${Number(label).toLocaleString()}` : label;
+              }
+            }
+          },
+          y: {
+            title: { display: true, text: 'Profit / Loss (₹)' },
+            grid: { color: '#F1F5F9' },
+            // Ensure the zero line is visible and not stuck at the bottom/top
+            min: function (context) {
+              const min = Math.min(...data);
+              const max = Math.max(...data);
+              const range = max - min;
+              // If all positive, show at least 20% of the range below zero for context
+              if (min >= 0) return -(max * 0.2) - 500;
+              // If already negative, add 10% buffer
+              return min - (range * 0.1);
+            },
+            max: function (context) {
+              const min = Math.min(...data);
+              const max = Math.max(...data);
+              const range = max - min;
+              if (max <= 0) return -(min * 0.2) + 500;
+              return max + (range * 0.1);
+            },
+            ticks: {
+              callback: function (val) { return `₹${val.toLocaleString()}`; }
+            }
+          }
+        }
+      }
+    });
+
+    // Update the leg details panel if API data is available
+    _updateLegDetails(apiData);
+  }
+
+  function _updateLegDetails(apiData) {
+    let noteEl = document.getElementById('payoffNote');
+    if (!noteEl) return;
+
+    if (apiData && apiData.legs && apiData.legs.length > 0) {
+      let html = '<table style="width:100%; font-size:0.78rem; border-collapse:collapse;">';
+      html += '<tr style="border-bottom:1px solid #e2e8f0;"><th style="text-align:left;padding:3px;">Leg</th><th>Strike</th><th>LTP</th><th>Lots×Size</th></tr>';
+      for (let leg of apiData.legs) {
+        let color = leg.side === 'BUY' ? '#16a34a' : '#dc2626';
+        html += `<tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:3px;"><span style="color:${color};font-weight:600;">${leg.side}</span> ${leg.option} ${leg.strikeType}</td>
+          <td style="text-align:center;">₹${leg.actualStrike.toLocaleString()}</td>
+          <td style="text-align:center;">₹${leg.ltp.toFixed(2)}</td>
+          <td style="text-align:center;">${leg.lot}×${leg.lotSize}</td>
+        </tr>`;
+      }
+      html += '</table>';
+      noteEl.innerHTML = html;
+    } else {
+      noteEl.innerHTML = 'Note: Payoff graph assumes idealized premiums and relative strike distances.';
+    }
+  }
+
+  // Init
+  document.addEventListener("DOMContentLoaded", () => {
+    {% if order %}
+    // Load saved main legs
+    const savedLegs = {{ (order.legs if order.legs else[]) | tojson }};
+  if (savedLegs && savedLegs.length > 0) {
+    document.getElementById('strategyTemplate').value = 'custom';
+    for (let leg of savedLegs) {
+      addRow('optionsTable', '', leg.option, leg.strikeType, leg.side, leg.expiry, leg.lot, 'ADD', leg.leg_id || '');
+    }
+  } else {
+    applyTemplate();
+  }
+
+  // Load upper legs
+  const upperLegs = {{ (order.upper_legs if order.upper_legs else[]) | tojson }};
+  for (let leg of upperLegs) {
+    addRow('upperOptionsTable', 'upper_', leg.option, leg.strikeType, leg.side, null, leg.lot, leg.action, '', leg.target || '');
+  }
+
+  // Load lower legs
+  const lowerLegs = {{ (order.lower_legs if order.lower_legs else[]) | tojson }};
+  for (let leg of lowerLegs) {
+    addRow('lowerOptionsTable', 'lower_', leg.option, leg.strikeType, leg.side, null, leg.lot, leg.action, '', leg.target || '');
+  }
+  {% else %}
+  applyTemplate(); // Starts with Custom/Blank
+  {% endif %}
+  });
+</script>
+{% endblock %}

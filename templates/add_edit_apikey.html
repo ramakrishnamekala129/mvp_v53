@@ -1,0 +1,563 @@
+{% extends 'base.html' %} {% block content %}
+    <style>
+      .broker-card {
+        cursor: pointer;
+        transition: all 0.2s ease-in-out;
+        border: 1px solid var(--border-color);
+        background: #F8FAFC;
+        border-radius: 10px;
+        min-height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .broker-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+        border-color: #3B82F6;
+        background: #FFFFFF;
+      }
+      .broker-card.selected {
+        border-color: #3B82F6;
+        background-color: #EFF6FF;
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+      }
+      .broker-initials {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        color: #64748B;
+        background: #FFFFFF;
+        border: 1px solid var(--border-color);
+        border-radius: 50%;
+        width: 42px;
+        height: 42px;
+        transition: all 0.2s ease;
+      }
+      .broker-card.selected .broker-initials {
+        background: #3B82F6;
+        color: #FFFFFF;
+        border-color: #3B82F6;
+      }
+      .broker-name {
+        font-weight: 600;
+        color: var(--text-color);
+      }
+      .form-container {
+        border-radius: 12px;
+        background-color: #FFFFFF;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.02);
+        border: 1px solid var(--border-color);
+      }
+      .modern-input {
+        background-color: #F8FAFC;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        color: var(--text-color);
+        transition: all 0.2s;
+      }
+      .modern-input:focus {
+        background-color: #FFFFFF;
+        border-color: #3B82F6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        outline: none;
+      }
+      .form-label {
+        font-weight: 600;
+        font-size: 0.85rem;
+        color: #475569;
+        margin-bottom: 0.4rem;
+        letter-spacing: 0.3px;
+        text-transform: uppercase;
+      }
+      .input-group-btn {
+        background: #F1F5F9;
+        border: 1px solid var(--border-color);
+        color: #475569;
+        font-weight: 600;
+        border-radius: 0 8px 8px 0;
+      }
+      .input-group-btn:hover {
+        background: #E2E8F0;
+      }
+    </style>
+
+    <div class="container-fluid mt-4 px-lg-5">
+      <!-- Header -->
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+        <div>
+          <h2 class="fw-bold mb-1" style="color: var(--text-color); letter-spacing: -0.5px;">
+            {% if broker_data[selected_broker] %}Edit {{ selected_broker|title }} Configuration{% else %}Add {{ selected_broker|title }} Configuration{% endif %}
+          </h2>
+          <p class="text-muted small mb-0">Securely configure your broker API credentials for algorithmic trading.</p>
+        </div>
+        <div class="mt-3 mt-md-0">
+          <a href="{{ url_for('index') }}" class="btn btn-light shadow-sm fw-bold px-4 py-2" style="background-color: #FFFFFF; color: var(--text-color); border: 1px solid var(--border-color); border-radius: 8px;">
+            <i class="fas fa-arrow-left me-2"></i> Back to Dashboard
+          </a>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Left Column: Broker Selection -->
+        <div class="col-lg-4 col-xl-3">
+          <div class="form-container p-4">
+            <h5 class="fw-bold mb-3" style="color: var(--text-color);">Select Provider</h5>
+            <form method="post" action="{{ action_url1 }}">
+              <div class="row g-3">
+                {% for broker in ['zerodha', 'fyers', 'angelone', 'dhan', 'mofs', 'aliceblue', 'shoonya', 'smc', 'mstock', 'upstox', 'tradekaro'] %}
+                <div class="col-6">
+                  <div class="card broker-card {% if selected_broker == broker %}selected{% endif %}" onclick="document.getElementById('{{ broker }}').checked = true; this.closest('form').submit();">
+                    <div class="card-body text-center p-3">
+                      <input type="radio" id="{{ broker }}" name="selectedbroker" value="{{ broker }}"
+                             {% if selected_broker == broker %}checked{% endif %} class="d-none">
+                      <div class="broker-initials mb-2 {% if selected_broker == broker %}selected-initials{% endif %}">{{ (broker|replace('_', ' ')|title)[0:2] }}</div>
+                      <span class="broker-name d-block text-truncate" style="font-size: 0.85rem;">{% if broker == 'mofs' %}Motilal Oswal{% elif broker == 'smc' %}SMC{% else %}{{ broker|title }}{% endif %}</span>
+                    </div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Right Column: API Form -->
+        <div class="col-lg-8 col-xl-9">
+          <div class="form-container p-4 p-lg-5">
+            <form method="post" action="{{ action_url }}">
+              <input type="hidden" name="_id" value="{% if broker_data[selected_broker] %}{{ broker_data[selected_broker]['_id'] }}{% endif %}">
+              <input type="hidden" name="broker" value="{{ selected_broker }}">
+              
+              <h5 class="fw-bold mb-4" style="color: var(--text-color); border-bottom: 2px solid #F1F5F9; padding-bottom: 10px;">Connection Details</h5>
+              
+              <div class="row g-4">
+          
+
+
+          {% if selected_broker == 'shoonya' %}
+            <!-- Shoonya specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="usr" class="form-control-sm">Shoonya ID</label>
+                <input type="text" class="form-control form-control-sm" id="usr" name="usr"
+                       value="{{ broker_data[selected_broker]['usr'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="pwd" class="form-control-sm">Password</label>
+                <input type="password" class="form-control form-control-sm" id="pwd" name="pwd"
+                       value="{{ broker_data[selected_broker]['pwd'] }}" required>
+                <button type="button" onclick="togglePassword()" class="btn btn-sm btn-secondary">Show</button>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="factor2" class="form-control-sm">Factor2</label>
+                <input type="text" class="form-control form-control-sm" id="factor2" name="factor2"
+                       value="{{ broker_data[selected_broker]['factor2'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="apikey" class="form-control-sm">Api Key</label>
+                <input type="text" class="form-control form-control-sm" id="apikey" name="apikey"
+                       value="{{ broker_data[selected_broker]['apikey'] }}" required>
+              </div>
+            </div>
+
+          {% elif selected_broker == 'aliceblue' %}
+            <!-- AliceBlue specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="apikey" class="form-control-sm">ALICE BLUE ID</label>
+                <input type="text" class="form-control form-control-sm" id="apikey" name="apikey"
+                       value="{{ broker_data[selected_broker]['apikey'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="apisecret" class="form-control-sm">API SECRET</label>
+                <input type="text" class="form-control form-control-sm" id="apisecret" name="apisecret"
+                       value="{{ broker_data[selected_broker]['apisecret'] }}" required>
+              </div>
+            </div>
+
+          {% elif selected_broker == 'fyers' %}
+            <!-- Fyers specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="fy_id" class="form-control-sm">FY User ID</label>
+                <input type="text" class="form-control form-control-sm" id="fy_id" name="fy_id"
+                       value="{{ broker_data[selected_broker]['fy_id'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="client_id" class="form-control-sm">App ID</label>
+                <input type="text" class="form-control form-control-sm" id="client_id" name="client_id"
+                       value="{{ broker_data[selected_broker]['client_id'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="secret_key" class="form-control-sm">Secret Key</label>
+                <input type="text" class="form-control form-control-sm" id="secret_key" name="secret_key"
+                       value="{{ broker_data[selected_broker]['secret_key'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="totp_key" class="form-control-sm">TOTP Key</label>
+                <input type="text" class="form-control form-control-sm" id="totp_key" name="totp_key"
+                       value="{{ broker_data[selected_broker]['totp_key'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="pin" class="form-control-sm">PIN</label>
+                <input type="password" class="form-control form-control-sm" id="pin" name="pin"
+                       value="{{ broker_data[selected_broker]['pin'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="redirect_uri" class="form-control-sm">Redirect URI</label>
+                <input type="text" class="form-control form-control-sm" id="redirect_uri" name="redirect_uri"
+                       value="{{ broker_data[selected_broker]['redirect_uri']|default('https://127.0.0.1:5000/') }}" required>
+              </div>
+            </div>
+            {% if broker_data[selected_broker] %}
+                <a href="https://api-t1.fyers.in/api/v3/generate-authcode?client_id={{ broker_data[selected_broker]['client_id'] }}&redirect_uri={{ broker_data[selected_broker]['redirect_uri'] }}&response_type=code&state=sample_state" 
+                   class="btn btn-primary">
+                    Activate
+                </a>
+            {% endif %}
+
+          {% elif selected_broker == 'angelone' %}
+            <!-- Angel One specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="client_id" class="form-control-sm">Client ID</label>
+                <input type="text" class="form-control form-control-sm" id="client_id" name="client_id"
+                       value="{{ broker_data[selected_broker]['client_id'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="apikey" class="form-control-sm">API Key</label>
+                <input type="text" class="form-control form-control-sm" id="apikey" name="apikey"
+                       value="{{ broker_data[selected_broker]['apikey'] }}" required>
+              </div>
+            </div>
+            
+            <div class="col">
+              <div class="md-form">
+                <label for="pwd" class="form-control-sm">PIN</label>
+                <input type="password" class="form-control form-control-sm" id="pwd" name="pwd"
+                       value="{{ broker_data[selected_broker]['pwd'] }}" required>
+                <button type="button" onclick="togglePassword()" class="btn btn-sm btn-secondary">Show</button>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="totp_key" class="form-control-sm">TOTP Key</label>
+                <input type="text" class="form-control form-control-sm" id="totp_key" name="totp_key"
+                       value="{{ broker_data[selected_broker]['totp_key'] }}" required>
+              </div>
+            </div>
+          {% elif selected_broker == 'dhan' %}
+            <!-- Dhan specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="client_id" class="form-control-sm">Client ID</label>
+                <input type="text" class="form-control form-control-sm" id="client_id" name="client_id"
+                       value="{{ broker_data[selected_broker]['client_id'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="access_token" class="form-control-sm">Access Token</label>
+                <input type="text" class="form-control form-control-sm" id="access_token" name="access_token"
+                       value="{{ broker_data[selected_broker]['access_token'] }}" required>
+              </div>
+            </div>
+          {% elif selected_broker == 'mofs' %}
+            <!-- Motilal Oswal specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="client_id" class="form-control-sm">Client ID</label>
+                <input type="text" class="form-control form-control-sm" id="client_id" name="client_id"
+                       value="{{ broker_data[selected_broker]['client_id'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="password" class="form-control-sm">Password</label>
+                <input type="password" class="form-control form-control-sm" id="password" name="password"
+                       value="{{ broker_data[selected_broker]['password'] }}" required>
+                <button type="button" onclick="toggleMstockPassword()" class="btn btn-sm btn-secondary">Show</button>
+              </div>
+            </div>
+            
+            <div class="col">
+              <div class="md-form">
+                <label for="_2_FA" class="form-control-sm">2FA (DOB: DD/MM/YYYY)</label>
+                <input type="text" class="form-control form-control-sm" id="_2_FA" name="_2_FA"
+                       value="{{ broker_data[selected_broker]['_2_FA'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="totp_key" class="form-control-sm">TOTP Key</label>
+                <input type="text" class="form-control form-control-sm" id="totp_key" name="totp_key"
+                       value="{{ broker_data[selected_broker]['totp_key'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="api_key" class="form-control-sm">API Key</label>
+                <input type="text" class="form-control form-control-sm" id="api_key" name="api_key"
+                       value="{{ broker_data[selected_broker]['api_key'] }}" required>
+              </div>
+            </div>
+          {% elif selected_broker == 'zerodha' %}
+            <!-- Zerodha specific fields -->
+            <div class="col">
+              <div class="md-form">
+                <label for="user_id" class="form-control-sm">User ID</label>
+                <input type="text" class="form-control form-control-sm" id="user_id" name="user_id"
+                       value="{{ broker_data[selected_broker]['user_id'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="password" class="form-control-sm">Password</label>
+                <input type="password" class="form-control form-control-sm" id="password" name="password"
+                       value="{{ broker_data[selected_broker]['password'] }}" required>
+                <button type="button" onclick="toggleZerodhaPassword()" class="btn btn-sm btn-secondary">Show</button>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="totp_key" class="form-control-sm">TOTP Key</label>
+                <input type="text" class="form-control form-control-sm" id="totp_key" name="totp_key"
+                       value="{{ broker_data[selected_broker]['totp_key'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="api_key" class="form-control-sm">API Key</label>
+                <input type="text" class="form-control form-control-sm" id="api_key" name="api_key"
+                       value="{{ broker_data[selected_broker]['api_key'] }}" required>
+              </div>
+            </div>
+            <div class="col">
+              <div class="md-form">
+                <label for="api_secret" class="form-control-sm">API Secret</label>
+                <input type="text" class="form-control form-control-sm" id="api_secret" name="api_secret"
+                       value="{{ broker_data[selected_broker]['api_secret'] }}" required>
+              </div>
+            </div>
+            {% elif selected_broker == 'smc' %}
+                <!-- SMC specific fields -->
+                <div class="col">
+                  <div class="md-form">
+                    <label for="client_id" class="form-control-sm">Client ID</label>
+                    <input type="text" class="form-control form-control-sm" id="client_id" name="client_id"
+                          value="{{ broker_data[selected_broker]['client_id'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="interactive_key" class="form-control-sm">Interactive API Key</label>
+                    <input type="text" class="form-control form-control-sm" id="interactive_key" name="interactive_key"
+                          value="{{ broker_data[selected_broker]['interactive_key'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="interactive_secret" class="form-control-sm">Interactive Secret Key</label>
+                    <input type="text" class="form-control form-control-sm" id="interactive_secret" name="interactive_secret"
+                          value="{{ broker_data[selected_broker]['interactive_secret'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="source" class="form-control-sm">Source</label>
+                    <input type="text" class="form-control form-control-sm" id="source" name="source"
+                          value="{{ broker_data[selected_broker]['source']|default('WEBAPI') }}" required>
+                  </div>
+                </div>
+
+              {% elif selected_broker == 'mstock' %}
+                <!-- mStock specific fields -->
+                <div class="col">
+                  <div class="md-form">
+                    <label for="userid" class="form-control-sm">User ID</label>
+                    <input type="text" class="form-control form-control-sm" id="userid" name="userid"
+                          value="{{ broker_data[selected_broker]['userid'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="password" class="form-control-sm">Password</label>
+                    <input type="password" class="form-control form-control-sm" id="password" name="password"
+                          value="{{ broker_data[selected_broker]['password'] }}" required>
+                    <button type="button" onclick="toggleMstockPassword()" class="btn btn-sm btn-secondary">Show</button>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="apikey" class="form-control-sm">API Key</label>
+                    <input type="text" class="form-control form-control-sm" id="apikey" name="apikey"
+                          value="{{ broker_data[selected_broker]['apikey'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="eemail" class="form-control-sm">Email</label>
+                    <input type="text" class="form-control form-control-sm" id="eemail" name="eemail"
+                          value="{{ broker_data[selected_broker]['eemail'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="epassword" class="form-control-sm">Email Password</label>
+                    <input type="password" class="form-control form-control-sm" id="epassword" name="epassword"
+                          value="{{ broker_data[selected_broker]['epassword'] }}" required>
+                    <button type="button" onclick="toggleEmailPassword()" class="btn btn-sm btn-secondary">Show</button>
+                  </div>
+                </div>
+              {% elif selected_broker == 'upstox' %}
+                <!-- Upstox specific fields -->
+                <div class="col">
+                  <div class="md-form">
+                    <label for="client_id" class="form-control-sm">API Key (Client ID)</label>
+                    <input type="text" class="form-control form-control-sm" id="client_id" name="client_id"
+                          value="{{ broker_data[selected_broker]['client_id'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="api_secret" class="form-control-sm">API Secret</label>
+                    <input type="text" class="form-control form-control-sm" id="api_secret" name="api_secret"
+                          value="{{ broker_data[selected_broker]['api_secret'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="redirect_uri" class="form-control-sm">Redirect URI</label>
+                    <input type="text" class="form-control form-control-sm" id="redirect_uri" name="redirect_uri"
+                          value="{{ broker_data[selected_broker]['redirect_uri']|default('https://127.0.0.1:5000/') }}" required>
+                  </div>
+                </div>
+
+              {% elif selected_broker == 'tradekaro' %}
+                <!-- Tradekaro specific fields -->
+                <div class="col">
+                  <div class="md-form">
+                    <label for="webhook_url" class="form-control-sm">Webhook URL</label>
+                    <input type="text" class="form-control form-control-sm" id="webhook_url" name="webhook_url"
+                          value="{{ broker_data[selected_broker]['webhook_url'] }}" required>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="md-form">
+                    <label for="auth_token" class="form-control-sm">Auth Token (Optional)</label>
+                    <input type="text" class="form-control form-control-sm" id="auth_token" name="auth_token"
+                          value="{{ broker_data[selected_broker]['auth_token'] }}">
+                  </div>
+                </div>
+              {% endif %}
+                
+              </div>
+              
+              <div class="mt-5 text-end">
+                <button type="submit" class="btn btn-primary px-5 py-2 fw-bold" style="background-color: #3B82F6; border: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);">
+                  {% if broker_data[selected_broker] %}<i class="fas fa-save me-2"></i> Save Configuration{% else %}<i class="fas fa-plus me-2"></i> Add Configuration{% endif %}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <script>
+      function togglePassword() {
+        const passwordField = document.getElementById("pwd");
+        const toggleButton = event.target;
+
+        if (passwordField.type === "password") {
+          passwordField.type = "text";
+          toggleButton.textContent = "Hide";
+        } else {
+          passwordField.type = "password";
+          toggleButton.textContent = "Show";
+        }
+      }
+      
+      function toggleMofsPassword() {
+        const passwordField = document.getElementById("password");
+        const toggleButton = event.target;
+
+        if (passwordField.type === "password") {
+          passwordField.type = "text";
+          toggleButton.textContent = "Hide";
+        } else {
+          passwordField.type = "password";
+          toggleButton.textContent = "Show";
+        }
+      }
+      
+      function toggleZerodhaPassword() {
+        const passwordField = document.getElementById("password");
+        const toggleButton = event.target;
+
+        if (passwordField.type === "password") {
+          passwordField.type = "text";
+          toggleButton.textContent = "Hide";
+        } else {
+          passwordField.type = "password";
+          toggleButton.textContent = "Show";
+        }
+      }
+      
+      function toggleMstockPassword() {
+        const passwordField = document.getElementById("password");
+        const toggleButton = event.target;
+
+        if (passwordField.type === "password") {
+          passwordField.type = "text";
+          toggleButton.textContent = "Hide";
+        } else {
+          passwordField.type = "password";
+          toggleButton.textContent = "Show";
+        }
+      }
+      
+      function toggleEmailPassword() {
+        const passwordField = document.getElementById("email_password");
+        const toggleButton = event.target;
+
+        if (passwordField.type === "password") {
+          passwordField.type = "text";
+          toggleButton.textContent = "Hide";
+        } else {
+          passwordField.type = "password";
+          toggleButton.textContent = "Show";
+        }
+      }
+    </script>
+
+
+{% endblock %}
